@@ -67,6 +67,8 @@ exclude = ["harness/tests/**"]
 "tests/mutation" = "harness/tests/mutation"
 ".githooks" = "harness/.githooks"
 "scratchpad/runs/.gitkeep" = "harness/scratchpad/runs/.gitkeep"
+".vale.ini" = "harness/vale/.vale.ini"
+".vale/styles" = "harness/vale/styles"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -77,7 +79,9 @@ include = [
     "tests/preferences/**",
     "tests/mutation/**",
     ".githooks/**",
-    "scratchpad/runs/.gitkeep"
+    "scratchpad/runs/.gitkeep",
+    ".vale.ini",
+    ".vale/**"
 ]
 
 # ==============================================================================
@@ -128,6 +132,16 @@ copilot = [
     "--output-format", "json", "--stream", "on",
     "--allow-all", "--no-ask-user",
 ]
+muse = [
+    # Meta's Muse Code CLI: install with `curl -fsSL https://dev.meta.ai/install.sh | bash`,
+    # then authenticate once with `muse login` or set META_API_KEY.
+    # CLI docs: https://dev.meta.ai/docs/muse-code/
+    # `muse exec` takes the prompt as a positional arg (no native stdin), so the
+    # prompt ralph.sh pipes to stdin is forwarded via the `sh -c '"$(cat)"'` wrapper.
+    # --disable-approval silences tool-approval prompts but KEEPS the OS sandbox on.
+    # Do NOT swap in --yolo here: it disables approval AND the sandbox.
+    "sh", "-c", "muse exec --json --disable-approval \"$(cat)\"",
+]
 # EXAMPLE OF WHAT Javascript checks might be
 #
 # [tool.harness.preflight]
@@ -158,12 +172,14 @@ security = [
     "--exclude-rule", "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
     ".",
 ]
+vale = ["vale", "--no-global", "--glob=!{.venv/**,**/.venv/**,.git/**,**/.git/**,.tox/**,**/.tox/**,build/**,**/build/**,dist/**,**/dist/**,node_modules/**,**/node_modules/**,mutants/**,**/mutants/**,scratchpad/**,**/scratchpad/**,.worktrees/**,**/.worktrees/**,worktrees/**,**/worktrees/**}", "."]
 test = ["pytest", "-p", "no:cacheprovider", "-n", "auto", "--cov", "--cov-report=term-missing", "--cov-fail-under=100", "--durations=5"]
 types = ["pyright", "--outputjson", "preferences"]
 
 [tool.harness.FORBIDDEN]
-DIRS = ["harness/", ".githooks/", ".github/", ".git/", "preferences/", "tests/preferences/", "mutation", "tests/mutation/"]
+DIRS = ["harness/", ".githooks/", ".github/", ".git/", "preferences/", "tests/preferences/", "mutation", "tests/mutation/", ".vale/"]
 FILES = [
+    ".vale.ini",
     "agents.md",
     "docs/prompt.md",
     "docs/plan.md",  # delete/comment line if you want agents to manage the core plan

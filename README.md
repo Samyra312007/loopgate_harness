@@ -19,8 +19,9 @@
 [![gate](https://github.com/rxdt/loopgate_harness/actions/workflows/ci.yml/badge.svg)](https://github.com/rxdt/loopgate_harness/actions/workflows/ci.yml)
 [![mutation](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Frxdt%2Floopgate_harness%2Fmain%2Fmutation-score.json)](https://github.com/rxdt/loopgate_harness/actions/workflows/mutation.yml)
 
-[Agents edit but your standards decide what lands - for CLI or interactive agents](https://github.com/user-attachments/assets/971f64eb-a372-412f-9532-720b0b2e79d1)
+This repo is community-run. The gates (harness gate + CodeQL) should be the boss. If your PR passes all checks, maintainers can merge it. **Be cool, don't break main, and make awesome stuff.**
 
+[Agents edit but your standards decide what lands - for CLI or interactive agents](https://github.com/user-attachments/assets/971f64eb-a372-412f-9532-720b0b2e79d1)
 </div>
 
 ---
@@ -30,7 +31,7 @@
 1. `gh repo create <your-github-username>/<your-new-app-name> --template rxdt/loopgate_harness --private --clone && cd <your-new-app-name> && uv run harness install && source .venv/bin/activate && git add . && git commit --amend --no-edit`
 2. `harness gate` and to loop `harness codex`
 
-**Requirements**: `pip`, `uv`, or `poetry`; Python 3.10 or newer; Linux or macOS. Windows support is experimental.
+**Requirements**: `pip`, `uv`, or `poetry`; Python 3.10 or newer; Vale 3.17+ for the default prose gate; Linux or macOS. Windows support is experimental.
 
 ## Index
 
@@ -96,6 +97,7 @@ _Edit at will_
 - [ruff](https://docs.astral.sh/ruff/) lints and formats Python code, fast
 - [pylint](https://pypi.org/project/pylint/) catches code errors and style problems
 - [pydoclint](https://pypi.org/project/pydoclint/0.9.1/) checks docstrings match function signatures
+- [Vale](https://vale.sh/) checks Python comments and docstrings with LoopGate's own advisory plain-English rules. Vale 3.17+ is required when this gate is enabled; LoopGate ships no ASD word list and does not claim ASD-STE100 conformance or certification.
 - [pyright](https://github.com/microsoft/pyright) enforces types before code ever runs
 - [pytest](https://docs.pytest.org/en/stable/) runs the project's test suite (runs across multiple CPUs)
 - [hypothesis](https://hypothesis.readthedocs.io/) generates test inputs to expose edge cases.
@@ -120,7 +122,7 @@ are the fast checks to run often. Lint + check format for everyone, _plus_ **con
 
 ✅ `harness gate` _(pre-push)_  =  _(pre-commit)_ checks **+**
 
-adds type-checks, security audit, dependency audit, AST-scan, complexity analysis, full test coverage, prompt to run mutmut
+adds type-checks, prose linting, security audit, dependency audit, AST-scan, complexity analysis, full test coverage, prompt to run mutmut
 
 Only humans can bypass triggered gates and commit, always. Only humans can use flag `--no-verify`.
 
@@ -153,7 +155,7 @@ Note that `semgrep --config auto` needs network for semgrep registry rules.
 7. Product code goes in [`src/`](src/).  _List your source code directories in [`pyproject.toml [tool.coverage.run] line 234`](pyproject.toml#toolcoveragerun)_
 8. Run some loops!
 
-   `harness run <agent=claude|codex|agy|copilot> [iterations] [minutes]`
+   `harness run <agent=claude|codex|agy|copilot|muse> [iterations] [minutes]`
 9.  Not what you wanted? Refine [`docs/plan.md`](docs/plan.md) / [`docs/PROMPT.md`](docs/PROMPT.md) and re-run
 10. Configurations for Ruff linting, type-checking Pyright, Complexipy, Pytest coverage, etcetera are set in [`pyproject.toml`](pyproject.toml).
 11. Your coding quirks go in [`preferences/preferences.py`](preferences/preferences.py). Delete functions that don't serve you. Add your own.
@@ -220,13 +222,14 @@ harness gate  # full pass: preferences, ruff, format, pyright, pylint, complexip
 harness info  # show configured agents, checks, and protected paths
 harness status  # newest-first table of runs: iterations, tokens (cache split), cost, stop reason; --verbose adds last message + log path
 RALPH_LOOP=1 harness gate  # explicitly run as if you are the agent in the loop
-harness run <agent> [max_iterations] [max_minutes] [verbose] # claude/codex/agy/copilot, defaults: 2 20 True
+harness run <agent> [max_iterations] [max_minutes] [verbose] # claude/codex/agy/copilot/muse, defaults: 2 20 True
 
 # AGENT CALLS, examples
 harness run claude 10 20
 harness run codex 2 20
 harness run agy 3 10
 harness run copilot 2 20
+harness run muse 2 20  # Meta's Muse Code CLI: install via https://dev.meta.ai/install.sh, then `muse login` or set META_API_KEY
 
 > which harness  # the actual executable
 ~/your-repo/.venv/bin/harness
@@ -240,6 +243,15 @@ With `harness init` the harness does not create a CI for you. If you already hav
 That is the same single line this repo uses, at [.github/workflows/ci.yml line 57](.github/workflows/ci.yml#L57). Then CI does not reimplement the checks: it runs the identical command you run locally.
 
 #### To run LoopGate with any agent, the worker must be installed and authenticated separately.
+
+#### Adding (or editing) an agent preset
+
+Agent presets live in `[tool.harness.agents]` in [pyproject.toml](pyproject.toml): one key per agent, mapping to the argv `harness run <agent>` hands to `harness/ralph.sh`. Ralph pipes the prompt to the worker's **stdin**, so:
+
+- If the CLI reads stdin natively, list the binary and flags directly (see `claude`, `agy`).
+- If it takes the prompt as an argument instead, wrap it so stdin is forwarded: `["sh", "-c", "myagent run \"$(cat)\" --json"]` (see `muse`).
+
+Keep the worker's own safety model intact: prefer the flag that silences approval prompts without disabling the sandbox (e.g. Muse's `--disable-approval`, not `--yolo`). Add a comment with the install command and a link to the CLI docs, then update the agent set in `harness/tests/test_cli.py::test_every_supported_agent_has_a_nonempty_command` and the examples above.
 
 ## Add a mutation score badge
 
